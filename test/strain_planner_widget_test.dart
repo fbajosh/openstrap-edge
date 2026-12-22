@@ -28,6 +28,27 @@ Widget frame(DateTime stamp, {bool coach = true}) {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('manual target survives reopening until reset to coach', (t) async {
+    final slider = find.byType(Slider);
+    Future<void> reopen() async {
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpWidget(frame(DateTime.now()));
+      await t.pumpAndSettle();
+    }
+
+    await reopen();
+    t.widget<Slider>(slider).onChanged!(12.5);
+    t.widget<Slider>(slider).onChangeEnd!(12.5);
+    await t.pumpAndSettle();
+    await reopen();
+    expect(t.widget<Slider>(slider).value, 12.5);
+    await t.tap(find.text('Use coach target'));
+    await t.pumpAndSettle();
+    await reopen();
+    expect(t.widget<Slider>(slider).value, 9);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('coach midpoint, manual edit and reset', (t) async {
     await t.pumpWidget(frame(DateTime.now()));
     await t.pumpAndSettle();

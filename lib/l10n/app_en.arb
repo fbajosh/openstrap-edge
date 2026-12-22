@@ -7,7 +7,7 @@
   "plannerCoach": "Coach",
   "plannerReset": "Use coach target",
   "plannerSet": "Set a target to estimate training time.",
-  "plannerChoose": "Choose one steady effort",
+  "plannerChoose": "Estimated time to reach your target",
   "plannerMinutes": "{minutes} min",
   "plannerLate": "Beyond today",
   "plannerFlat": "No added strain",
@@ -39,7 +39,7 @@
     "description": "Day strain planner. Set a target to estimate training time."
   },
   "@plannerChoose": {
-    "description": "Day strain planner. Choose one steady effort"
+    "description": "Heading above alternative time estimates for reaching the same daily strain target at each heart rate."
   },
   "@plannerMinutes": {
     "description": "Day strain planner. {minutes} min",

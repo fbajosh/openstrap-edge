@@ -51,15 +51,21 @@ class StrainBasis {
 
   static StrainBasis? read(Object? raw, num? load, num? headline) {
     if (raw is! Map || load == null || !load.isFinite || headline == null ||
-        !headline.isFinite || headline < 0 || headline > 21) return null;
+        !headline.isFinite || headline < 0 || headline > 21) {
+      return null;
+    }
     final e = raw['exercise'], l = raw['living'], stamp = raw['as_of'];
     final rows = raw['rates'];
     if (e is! num || l is! num || !e.isFinite || !l.isFinite || e < 0 ||
         stamp is! int || stamp <= 0 || stamp > 8640000000000 ||
-        rows is! List || rows.length > 3) return null;
+        rows is! List || rows.length > 3) {
+      return null;
+    }
     final net = ana.NetTrimp(e.toDouble(), l.toDouble(), 1).net;
     if ((net - load).abs() > 1e-6 ||
-        ana.strainFromNetTrimp(net) > headline + 1e-6) return null;
+        ana.strainFromNetTrimp(net) > headline + 1e-6) {
+      return null;
+    }
     final rates = <({int zone, int bpm, double exercise, double living})>[];
     for (final row in rows.whereType<Map>()) {
       final z = row['zone'], bpm = row['bpm'];
@@ -77,7 +83,9 @@ class StrainBasis {
 
   List<StrainOption> options(double target, int horizon) {
     if (!target.isFinite || target < 0 || target > 21 ||
-        horizon < 0 || horizon > 1500) return const [];
+        horizon < 0 || horizon > 1500) {
+      return const [];
+    }
     return _rates.map((rate) {
       final rises = rate.exercise > 0 || rate.living > 0;
       int? minutes = current >= target ? 0 : null;

@@ -1,17 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../compute/strain_duration.dart';
 import '../../data/day_label.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/decimal_text.dart';
-import '../ui2.dart' show Section, Surface;
+import '../ui2.dart' show C, F, P, Section, Surface, ZoneRows;
 
 class StrainPlanner extends StatefulWidget {
-  const StrainPlanner({super.key, required this.basis, required this.goal,
-      required this.refresh});
+  const StrainPlanner({
+    super.key,
+    required this.basis,
+    required this.goal,
+    required this.refresh,
+  });
 
   final StrainBasis basis;
   final Map? goal;
@@ -86,74 +91,265 @@ class _StrainPlannerState extends State<StrainPlanner> {
     final b = widget.basis;
     final now = DateTime.now();
     final stamp = DateTime.fromMillisecondsSinceEpoch(b.asOf * 1000);
-    if (todayLabel() != _day || dayLabelOf(stamp) != _day ||
-        stamp.isAfter(now)) return const SizedBox.shrink();
-    final horizon = DateTime(now.year, now.month, now.day + 1)
-        .difference(now).inMinutes;
+    if (todayLabel() != _day ||
+        dayLabelOf(stamp) != _day ||
+        stamp.isAfter(now)) {
+      return const SizedBox.shrink();
+    }
+    final horizon = DateTime(
+      now.year,
+      now.month,
+      now.day + 1,
+    ).difference(now).inMinutes;
     final l = AppLocalizations.of(context);
     final goal = widget.goal;
     final lo = goal?['low'], hi = goal?['high'];
     final coach = lo is num && hi is num && lo >= 0 && hi <= 21 && lo <= hi
-        ? ((lo + hi) * 5).round() / 10 : null;
+        ? ((lo + hi) * 5).round() / 10
+        : null;
     final target = _manual ?? coach;
     final time = TimeOfDay.fromDateTime(stamp).format(context);
     final label = l?.plannerTarget ?? 'Strain target';
     final units = l?.activityZonesBpmUnit ?? 'bpm';
-    final theme = Theme.of(context).textTheme;
-    return Section(label, Surface(child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, children: [
-          Text('${l?.dayStrainTitle ?? 'Day strain'}  ${displayFixed(b.current, 1)}'),
-          Text('$label  ${target == null ? '—' : displayFixed(target, 1)}',
-              style: theme.titleMedium),
-        ]),
-        Text(l?.plannerAsOf(time) ?? 'Based on readings through $time',
-            style: theme.bodySmall),
-        if (!b.settled) Text(l?.plannerCalibrating ?? 'Baseline still calibrating'),
-        if (now.difference(stamp).inMinutes >= 15)
-          Text(l?.plannerStale ?? 'Sync to include more recent activity.'),
-        Semantics(label: label, child: Slider(
-          min: 0, max: 21, divisions: 210,
-          value: target ?? b.current,
-          semanticFormatterCallback: (v) => displayFixed(v, 1),
-          onChanged: (v) => setState(() {
-            _edited = true;
-            _manual = (v * 10).round() / 10;
-          }),
-          onChangeEnd: (_) => _save(),
-        )),
-        if (coach != null)
-          Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-            Text('${l?.plannerCoach ?? 'Coach'}  ${displayFixed((lo as num).toDouble(), 1)}–${displayFixed((hi as num).toDouble(), 1)}'),
-            if (_manual != null)
-              TextButton(onPressed: () {
-                setState(() { _edited = true; _manual = null; });
+    final p = P.of(context);
+    final accent = p.on(C.purple);
+    final caption = F.cap.copyWith(color: p.ink2);
+    final value = target ?? b.current;
+
+    void change(double v) {
+      setState(() {
+        _edited = true;
+        _manual = (v * 10).round().clamp(0, 210) / 10;
+      });
+    }
+
+    Widget step(bool up) {
+      final enabled = up ? value < 21 : value > 0;
+      return IconButton(
+        tooltip: up
+            ? l?.activityLiveIncrease(label) ?? '$label up'
+            : l?.activityLiveDecrease(label) ?? '$label down',
+        icon: Icon(up ? LucideIcons.plus : LucideIcons.minus, size: 19),
+        style: IconButton.styleFrom(
+          foregroundColor: accent,
+          backgroundColor: p.wash(C.purple),
+          minimumSize: const Size.square(44),
+        ),
+        onPressed: enabled
+            ? () {
+                change(value + (up ? .1 : -.1));
                 _save();
-              }, child: Text(l?.plannerReset ?? 'Use coach target')),
-          ]),
-        if (target == null)
-          Text(l?.plannerSet ?? 'Set a target to estimate training time.')
-        else if (b.current >= target)
-          Text(l?.homeStrainTargetMet ?? 'Strain target met')
-        else ...[
-          Text(l?.plannerChoose ?? 'Choose one steady effort'),
-          for (final row in b.options(target, horizon))
-            Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Wrap(
-              alignment: WrapAlignment.spaceBetween, spacing: 8, children: [
-                Text('${l?.activityLiveZoneLabel(row.zone) ?? 'Zone ${row.zone}'}   ${row.bpm} $units'),
-                Text(row.minutes != null
-                    ? (l?.plannerMinutes(row.minutes!) ?? '${row.minutes} min')
-                    : row.canRise
-                        ? (l?.plannerLate ?? 'Beyond today')
-                        : (l?.plannerFlat ?? 'No added strain'),
-                    style: theme.titleMedium),
-              ],
-            )),
-          Text(l?.plannerNote ?? 'Estimates assume constant heart rate and exclude other activity.',
-              style: theme.bodySmall),
+              }
+            : null,
+      );
+    }
+
+    Widget score(String title, String number, {bool end = false}) => Expanded(
+      child: Column(
+        crossAxisAlignment: end
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: caption,
+            textAlign: end ? TextAlign.end : TextAlign.start,
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              number,
+              style: F.n34.copyWith(color: end ? accent : p.ink),
+            ),
+          ),
         ],
-      ],
-    )));
+      ),
+    );
+
+    Widget option(StrainOption row) {
+      final zone = l?.activityLiveZoneLabel(row.zone) ?? 'Zone ${row.zone}';
+      final duration = row.minutes == null
+          ? row.canRise
+                ? l?.plannerLate ?? 'Beyond today'
+                : l?.plannerFlat ?? 'No added strain'
+          : l?.plannerMinutes(row.minutes!) ?? '${row.minutes} min';
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            Wrap(
+              spacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: ZoneRows.pigment[row.zone - 1],
+                  ),
+                ),
+                Text(
+                  zone,
+                  style: F.body.copyWith(
+                    color: p.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text('${row.bpm} $units', style: caption),
+              ],
+            ),
+            Text(
+              duration,
+              style: row.minutes == null
+                  ? caption
+                  : F.n17.copyWith(color: p.ink),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Section(
+      label,
+      Surface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                score(
+                  l?.dayStrainTitle ?? 'Day strain',
+                  displayFixed(b.current, 1),
+                ),
+                Icon(LucideIcons.arrowRight, size: 20, color: p.ink3),
+                score(
+                  label,
+                  target == null ? '—' : displayFixed(target, 1),
+                  end: true,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                step(false),
+                Expanded(
+                  child: Semantics(
+                    label: label,
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: accent,
+                        inactiveTrackColor: p.track,
+                        thumbColor: accent,
+                        overlayColor: p.wash(C.purple),
+                        tickMarkShape: SliderTickMarkShape.noTickMark,
+                        trackHeight: 5,
+                      ),
+                      child: Slider(
+                        min: 0,
+                        max: 21,
+                        divisions: 210,
+                        value: value,
+                        semanticFormatterCallback: (v) => displayFixed(v, 1),
+                        onChanged: change,
+                        onChangeEnd: (_) => _save(),
+                      ),
+                    ),
+                  ),
+                ),
+                step(true),
+              ],
+            ),
+            if (coach != null)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    child: Text(
+                      '${l?.plannerCoach ?? 'Coach'}  ${displayFixed((lo as num).toDouble(), 1)}–${displayFixed((hi as num).toDouble(), 1)}',
+                      style: caption,
+                    ),
+                  ),
+                  if (_manual != null)
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          _edited = true;
+                          _manual = null;
+                        });
+                        _save();
+                      },
+                      style: TextButton.styleFrom(
+                        foregroundColor: accent,
+                        textStyle: F.cap.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      child: Text(l?.plannerReset ?? 'Use coach target'),
+                    ),
+                ],
+              ),
+            Divider(color: p.line, height: 24),
+            if (!b.settled)
+              Text(
+                l?.plannerCalibrating ?? 'Baseline still calibrating',
+                style: caption,
+              ),
+            if (now.difference(stamp).inMinutes >= 15)
+              Text(
+                l?.plannerStale ?? 'Sync to include more recent activity.',
+                style: F.cap.copyWith(
+                  color: p.on(C.orange),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            if (target == null)
+              Text(
+                l?.plannerSet ?? 'Set a target to estimate training time.',
+                style: F.body.copyWith(color: p.ink),
+              )
+            else if (b.current >= target)
+              Row(
+                children: [
+                  Icon(LucideIcons.circleCheck, color: p.on(C.green), size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l?.homeStrainTargetMet ?? 'Strain target met',
+                      style: F.head.copyWith(color: p.ink),
+                    ),
+                  ),
+                ],
+              )
+            else ...[
+              Text(
+                l?.plannerChoose ?? 'Estimated time to reach your target',
+                style: F.head.copyWith(color: p.ink),
+              ),
+              const SizedBox(height: 4),
+              for (final row in b.options(target, horizon)) option(row),
+              const SizedBox(height: 4),
+              Text(
+                l?.plannerNote ??
+                    'Estimates assume constant heart rate and exclude other activity.',
+                style: caption,
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              l?.plannerAsOf(time) ?? 'Based on readings through $time',
+              style: caption,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
