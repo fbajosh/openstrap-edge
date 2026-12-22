@@ -1,5 +1,9 @@
 {
   "@@locale": "en",
+  "plannerWaiting": "Estimates will appear when today’s strain, heart rate zones and baseline are available.",
+  "@plannerWaiting": {
+    "description": "Activity planner placeholder while today's estimate cannot be calculated."
+  },
   "plannerTarget": "Strain target",
   "plannerAsOf": "Based on readings through {time}",
   "plannerCalibrating": "Baseline still calibrating",

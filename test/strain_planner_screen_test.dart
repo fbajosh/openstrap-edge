@@ -8,12 +8,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:openstrap_edge/compute/strain_duration.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
-import 'package:openstrap_edge/ui2/activity/day_strain.dart';
+import 'package:openstrap_edge/data/local_repository.dart';
+import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/state/units_controller.dart';
+import 'package:openstrap_edge/state/vitals_only.dart';
+import 'package:openstrap_edge/ui2/screens/workout_screen.dart';
+import 'package:provider/provider.dart';
 import 'package:openstrap_edge/ui2/activity/strain_planner.dart';
 import 'package:openstrap_edge/ui2/ui2.dart' show buildTheme;
 import 'package:shared_preferences/shared_preferences.dart';
 
-DayStrainData sample(DateTime now) {
+class _Repo extends LocalRepository {
+  Map<String, dynamic> reading = {};
+  @override
+  Future<Map<String, dynamic>> getWorkouts({String range = 'month'}) async => {
+    'workouts': [],
+  };
+  @override
+  Future<List<int>?> getDayZoneMinutes(String date) async => null;
+
+  @override
+  Future<Map<String, dynamic>> getDayStrain(String date) async => reading;
+  @override
+  Future<Map<String, dynamic>> getInsights() async => {
+    'load': {
+      'value': {'ctl': 36, 'atl': 42, 'tsb': -6},
+    },
+  };
+}
+
+Widget activity(AppState app) => MultiProvider(
+  providers: [
+    ChangeNotifierProvider<AppState>.value(value: app),
+    ChangeNotifierProvider<UnitsController>(
+      create: (_) => UnitsController.seed(UnitSystem.metric),
+    ),
+  ],
+  child: const Scaffold(body: WorkoutScreen()),
+);
+
+Map<String, dynamic> sample(DateTime now) {
   final hr = <double>[
     ...List.filled(85, 77.0),
     ...List.filled(14, 129.0),
@@ -48,23 +83,16 @@ DayStrainData sample(DateTime now) {
         sex: ana.Sex.male,
       )!
       .net;
-  final minute = now.hour * 60 + now.minute;
-  final grid = List<double?>.filled(1440, null);
-  for (var i = 0; i < curve.length && i <= minute; i++) {
-    grid[minute - i] = curve[curve.length - 1 - i];
-  }
-  return DayStrainData(
-    day: now,
-    curve: grid,
-    strain: curve.last,
-    basis: StrainBasis.read(raw, load, curve.last),
-    goal: const {'low': 10, 'high': 12},
-    zoneLowerBpm: zones,
-    zoneMin: const [0, 37, 0, 0, 0],
-    peakHr: 129,
-    wornMin: hr.length,
-  );
+  return {
+    'strain': curve.last,
+    'strain_basis': raw,
+    'strain_net': load,
+    'strain_goal': const {'low': 10, 'high': 12},
+  };
 }
+
+StrainBasis basis(Map<String, dynamic> data) =>
+    StrainBasis.read(data['strain_basis'], data['strain_net'], data['strain'])!;
 
 Future<void> loadFonts() async {
   for (final family in ['Manrope', '.SF Pro Text']) {
@@ -120,8 +148,8 @@ void main() {
             body: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: StrainPlanner(
-                basis: data.basis!,
-                goal: data.goal,
+                basis: basis(data),
+                goal: data['strain_goal'],
                 refresh: () async {},
               ),
             ),
@@ -141,13 +169,18 @@ void main() {
   });
 
   for (final mode in Brightness.values) {
-    testWidgets('Day strain controls in ${mode.name} mode', (t) async {
+    testWidgets('Activity For you controls in ${mode.name} mode', (t) async {
       SharedPreferences.setMockInitialValues({});
+      await Prefs.reload();
       final key = GlobalKey();
+      final repo = _Repo();
+      final app = AppState.forTesting()..repo = repo;
+      addTearDown(app.dispose);
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(390, 844);
       addTearDown(t.view.reset);
       final data = sample(DateTime.now());
+      repo.reading = data;
       await t.pumpWidget(
         RepaintBoundary(
           key: key,
@@ -155,12 +188,18 @@ void main() {
             debugShowCheckedModeBanner: false,
             theme: buildTheme(mode),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: DayStrainDetail(data: data),
+            home: activity(app),
           ),
         ),
       );
       await t.pumpAndSettle();
+      await t.drag(find.byType(ListView).first, const Offset(0, -490));
+      await t.pumpAndSettle();
       final planner = find.byType(StrainPlanner);
+      expect(
+        t.getTopLeft(planner).dy,
+        greaterThan(t.getTopLeft(find.text('Training load')).dy),
+      );
       final slider = find.byType(Slider);
       double target() => t.widget<Slider>(slider).value;
       void checkMinutes() {
@@ -170,7 +209,7 @@ void main() {
           now.month,
           now.day + 1,
         ).difference(now).inMinutes;
-        final options = data.basis!.options(target(), remaining);
+        final options = basis(data).options(target(), remaining);
         final labels = find
             .descendant(of: planner, matching: find.byType(Text))
             .evaluate()
@@ -210,6 +249,20 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Strain target met'), findsOneWidget);
       await capture(t, key, '${mode.name}-met');
+      repo.reading = {};
+      app.bumpInsights();
+      await t.pumpAndSettle();
+      expect(slider, findsNothing);
+      expect(find.textContaining('Estimates will appear'), findsOneWidget);
+      await capture(t, key, '${mode.name}-waiting');
+      repo.reading = data;
+      app.bumpInsights();
+      await t.pumpAndSettle();
+      expect(planner, findsOneWidget);
+      VitalsOnlyMode.instance.set(true);
+      addTearDown(() => VitalsOnlyMode.instance.set(false));
+      await t.pumpAndSettle();
+      expect(find.byType(ActivityStrainPlanner), findsNothing);
       await t.pumpWidget(const SizedBox.shrink());
     });
   }

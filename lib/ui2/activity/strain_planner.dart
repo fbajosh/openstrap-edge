@@ -2,13 +2,93 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../compute/strain_duration.dart';
 import '../../data/day_label.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/decimal_text.dart';
-import '../ui2.dart' show C, F, P, Section, Surface, ZoneRows;
+import '../../state/app_state.dart';
+import '../ui2.dart' show RevisionReload, C, F, P, Section, Surface, ZoneRows;
+
+/// Only read the day's data when the For you list reaches this section.
+/// An unavailable planner must not block the weekly training load.
+class ActivityStrainPlanner extends StatefulWidget {
+  const ActivityStrainPlanner({super.key});
+
+  @override
+  State<ActivityStrainPlanner> createState() => _ActivityStrainPlannerState();
+}
+
+class _ActivityStrainPlannerState extends State<ActivityStrainPlanner>
+    with RevisionReload {
+  Future<Map<String, dynamic>>? _data;
+
+  Future<Map<String, dynamic>> _read() async {
+    final repo = context.read<AppState>().repo;
+    if (repo == null) return const {};
+    return repo.getDayStrain(todayLabel());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _data ??= _read();
+  }
+
+  @override
+  void reload() {
+    setState(() {
+      _data = _read();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
+    future: _data,
+    builder: (context, snapshot) {
+      final data = snapshot.data;
+      if (data == null && snapshot.connectionState == ConnectionState.waiting) {
+        return const SizedBox.shrink();
+      }
+      final basis = StrainBasis.read(
+        data?['strain_basis'],
+        data?['strain_net'] as num?,
+        data?['strain'] as num?,
+      );
+      final stamp = basis == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(basis.asOf * 1000);
+      if (basis == null ||
+          stamp == null ||
+          dayLabelOf(stamp) != todayLabel() ||
+          stamp.isAfter(DateTime.now())) {
+        final l = AppLocalizations.of(context);
+        return Section(
+          l?.plannerTarget ?? 'Strain target',
+          Surface(
+            child: Text(
+              l?.plannerWaiting ??
+                  'Estimates will appear when today’s strain, heart rate zones and baseline are available.',
+              style: F.body.copyWith(color: P.of(context).ink2),
+            ),
+          ),
+          action: snapshot.hasError ? l?.homeTryAgain ?? 'Try again' : null,
+          onAction: snapshot.hasError ? reload : null,
+        );
+      }
+      return StrainPlanner(
+        key: ValueKey(todayLabel()),
+        basis: basis,
+        goal: data?['strain_goal'] as Map?,
+        refresh: () async {
+          reload();
+        },
+      );
+    },
+  );
+}
 
 class StrainPlanner extends StatefulWidget {
   const StrainPlanner({
@@ -42,7 +122,7 @@ class _StrainPlannerState extends State<StrainPlanner> {
     _timer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) {
         setState(() {});
-        widget.refresh();
+        if (todayLabel() != _day) unawaited(widget.refresh());
       }
     });
   }
