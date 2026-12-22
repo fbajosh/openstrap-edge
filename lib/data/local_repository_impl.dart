@@ -1942,6 +1942,11 @@ class LocalRepositoryImpl extends LocalRepository {
       // Headline 0–21 strain (the detail screen clamps to 0..21). Raw Banister
       // TRIMP is kept as the secondary "training load" figure.
       'strain': strain,
+      if (_isTodayLabel(date) && b['date'] == date) ...{
+        'strain_basis': b['strain_basis'],
+        'strain_net': _scalar(b, 'trimp_net'),
+        'strain_goal': coachToday(cd)?['strain_target'],
+      },
       'training_load': trimp,
       'load': cd?['load'], // {acwr, acute, chronic, band} when ≥ history exists
       // HR-zone minutes (Z1–Z5 by %HRmax) — the zone bars. `?? 0` on all five

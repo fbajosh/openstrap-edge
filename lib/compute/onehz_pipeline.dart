@@ -33,6 +33,7 @@ import 'package:openstrap_analytics/onehz.dart';
 import 'inputs/garmin_inputs.dart'
     show isWearableFamily, kHrCadenceSec, kOneHzRunGapSec;
 import 'ed2b_stream_diagnostics.dart';
+import 'strain_duration.dart';
 import 'night_rr_state.dart';
 import 'hr_max.dart'
     show
@@ -2039,6 +2040,18 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     // strap — and `decoded_onehz` is pruned at `rawRetentionDays`, so the
     // derived day is the only place that provenance survives a quiet week.
     'device_family': d.deviceFamily,
+    if (strainMetric.present && quiet.present && zoneSet != null &&
+        wakeHr.isNotEmpty)
+      'strain_basis': ?strainBasis(
+        observed: perMin,
+        restingHr: rhrStrain,
+        maxHr: hrMax,
+        quietHrr: quiet.value!.hrr,
+        sex: sexEnum,
+        lower: [for (final z in zoneSet.zones) z.lower.toDouble()],
+        asOf: wakeHr.last.tsSec,
+        settled: quiet.value!.settled,
+      ),
     'zone_source': zoneSet?.source,
     'zone_max_hr': zoneSet == null ? null : _round(zoneSet.maxHr, 0),
     'zone_lower_bpm': zoneSet == null

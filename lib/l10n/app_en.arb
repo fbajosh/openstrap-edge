@@ -1,5 +1,63 @@
 {
   "@@locale": "en",
+  "plannerTarget": "Strain target",
+  "plannerAsOf": "Based on readings through {time}",
+  "plannerCalibrating": "Baseline still calibrating",
+  "plannerStale": "Sync to include more recent activity.",
+  "plannerCoach": "Coach",
+  "plannerReset": "Use coach target",
+  "plannerSet": "Set a target to estimate training time.",
+  "plannerChoose": "Choose one steady effort",
+  "plannerMinutes": "{minutes} min",
+  "plannerLate": "Beyond today",
+  "plannerFlat": "No added strain",
+  "plannerNote": "Estimates assume constant heart rate and exclude other activity.",
+  "@plannerTarget": {
+    "description": "Day strain planner. Strain target"
+  },
+  "@plannerAsOf": {
+    "description": "Day strain planner. Based on readings through {time}",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@plannerCalibrating": {
+    "description": "Day strain planner. Baseline still calibrating"
+  },
+  "@plannerStale": {
+    "description": "Day strain planner. Sync to include more recent activity."
+  },
+  "@plannerCoach": {
+    "description": "Day strain planner. Coach"
+  },
+  "@plannerReset": {
+    "description": "Day strain planner. Use coach target"
+  },
+  "@plannerSet": {
+    "description": "Day strain planner. Set a target to estimate training time."
+  },
+  "@plannerChoose": {
+    "description": "Day strain planner. Choose one steady effort"
+  },
+  "@plannerMinutes": {
+    "description": "Day strain planner. {minutes} min",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "@plannerLate": {
+    "description": "Day strain planner. Beyond today"
+  },
+  "@plannerFlat": {
+    "description": "Day strain planner. No added strain"
+  },
+  "@plannerNote": {
+    "description": "Day strain planner. Estimates assume constant heart rate and exclude other activity."
+  },
   "deviceFirmwareLabel": "Firmware version",
   "bandFirmwareLabel": "Band firmware",
   "bandFirmwareUnavailable": "Unavailable",

@@ -2103,7 +2103,9 @@ import 'vendor_sleep.dart';
 // bouts; a day with its own night, and a day with no resting HR from anywhere,
 // are unchanged. The freeze fixtures' days all have a night, so only their
 // stamps move.
-const int kAlgoVersion = 156;
+// 156 → 157: retain the load split and zone rates for the day planner.
+// Measured scores and the saved-session floor are unchanged.
+const int kAlgoVersion = 157;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.

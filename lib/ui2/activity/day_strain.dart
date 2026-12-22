@@ -21,6 +21,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../compute/strain_duration.dart';
+import 'strain_planner.dart';
 import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -52,6 +54,8 @@ class DayStrainData {
   final List<double?> curve;
 
   final double? strain;
+  final StrainBasis? basis;
+  final Map? goal;
 
   /// Five zone minutes, or null when the day banked no split.
   final List<int>? zoneMin;
@@ -90,6 +94,8 @@ class DayStrainData {
     this.day,
     this.curve = const [],
     this.strain,
+    this.basis,
+    this.goal,
     this.zoneMin,
     this.maxHrUsed,
     this.zoneSource,
@@ -195,6 +201,9 @@ class DayStrainData {
       day: day,
       curve: grid,
       strain: (s['strain'] as num?)?.toDouble(),
+      basis: StrainBasis.read(s['strain_basis'], s['strain_net'] as num?,
+          s['strain'] as num?),
+      goal: s['strain_goal'] as Map?,
       zoneMin: zoneMin,
       maxHrUsed: s['max_hr_used'] as num?,
       zoneSource: s['zone_source'] as String?,
@@ -322,6 +331,8 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
           const Center(child: CircularProgressIndicator()),
         ] else ...[
           ..._trace(p, l, d),
+          if (day != null && d.shownDay == todayLabel() && d.basis != null)
+            StrainPlanner(basis: d.basis!, goal: d.goal, refresh: _load),
           ..._zones(p, l, d),
           Section(l?.dayStrainInputsSection ?? 'What this is made of',
               _inputs(p, l, d)),
