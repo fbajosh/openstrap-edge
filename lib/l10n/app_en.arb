@@ -1,9 +1,15 @@
 {
   "@@locale": "en",
-  "plannerWaiting": "Estimates will appear when today’s strain, heart rate zones and baseline are available.",
+  "plannerWaiting": "Estimates will appear after today’s strain is calculated.",
   "@plannerWaiting": {
     "description": "Activity planner placeholder while today's estimate cannot be calculated."
   },
+  "plannerCalculating": "Today’s strain is still being calculated. Time estimates will update automatically.",
+  "plannerReadError": "Today’s strain couldn’t be loaded.",
+  "plannerZonesMissing": "Heart rate zones are missing from today’s analysis.",
+  "plannerRebuild": "Today’s score is available, but the calculation details are missing. They can be rebuilt in Profile → Analytics → Re-analyze everything.",
+  "plannerMismatch": "Today’s score and calculation details don’t match. A new sync may resolve this.",
+  "plannerTime": "The latest reading is outside today’s time range. Estimates will resume with a current reading.",
   "plannerTarget": "Strain target",
   "plannerAsOf": "Based on readings through {time}",
   "plannerCalibrating": "Baseline still calibrating",

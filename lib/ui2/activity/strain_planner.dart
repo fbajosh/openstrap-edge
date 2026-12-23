@@ -9,26 +9,52 @@ import '../../compute/strain_duration.dart';
 import '../../data/day_label.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/decimal_text.dart';
+import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
 import '../ui2.dart' show RevisionReload, C, F, P, Section, Surface, ZoneRows;
 
 /// Only read the day's data when the For you list reaches this section.
 /// An unavailable planner must not block the weekly training load.
-class ActivityStrainPlanner extends StatefulWidget {
+class ActivityStrainPlanner extends StatelessWidget {
   const ActivityStrainPlanner({super.key});
 
   @override
-  State<ActivityStrainPlanner> createState() => _ActivityStrainPlannerState();
+  Widget build(BuildContext context) {
+    final calculating = context.select<AppState, bool>(
+      (a) => a.deriving || a.derivePending,
+    );
+    // Discard even an apparently valid zero during analysis. Remounting
+    // starts a fresh read after the last queued job, even without a revision.
+    if (!calculating) return const _DayPlanner();
+    final l = AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('en'));
+    return Section(
+      l.plannerTarget,
+      Surface(
+        child: Text(
+          l.plannerCalculating,
+          style: F.body.copyWith(color: P.of(context).ink2),
+        ),
+      ),
+    );
+  }
 }
 
-class _ActivityStrainPlannerState extends State<ActivityStrainPlanner>
+class _DayPlanner extends StatefulWidget {
+  const _DayPlanner();
+
+  @override
+  State<_DayPlanner> createState() => _DayPlannerState();
+}
+
+class _DayPlannerState extends State<_DayPlanner>
     with RevisionReload {
   Future<Map<String, dynamic>>? _data;
 
   Future<Map<String, dynamic>> _read() async {
     final repo = context.read<AppState>().repo;
     if (repo == null) return const {};
-    return repo.getDayStrain(todayLabel());
+    return repo.getStrainPlanner(todayLabel());
   }
 
   @override
@@ -49,7 +75,7 @@ class _ActivityStrainPlannerState extends State<ActivityStrainPlanner>
     future: _data,
     builder: (context, snapshot) {
       final data = snapshot.data;
-      if (data == null && snapshot.connectionState == ConnectionState.waiting) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
         return const SizedBox.shrink();
       }
       final basis = StrainBasis.read(
@@ -64,18 +90,32 @@ class _ActivityStrainPlannerState extends State<ActivityStrainPlanner>
           stamp == null ||
           dayLabelOf(stamp) != todayLabel() ||
           stamp.isAfter(DateTime.now())) {
-        final l = AppLocalizations.of(context);
+        final l = AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('en'));
+        final String message;
+        if (snapshot.hasError) {
+          message = l.plannerReadError;
+        } else if (data?['strain'] == null) {
+          message = whyFromNote(data?['note'] as String?, unit: 'days') ??
+              l.plannerWaiting;
+        } else if (basis != null) {
+          message = l.plannerTime;
+        } else if (data?['planner_no_zones'] == true) {
+          message = l.plannerZonesMissing;
+        } else if (data?['strain_basis'] == null || data?['strain_net'] == null) {
+          message = l.plannerRebuild;
+        } else {
+          message = l.plannerMismatch;
+        }
         return Section(
-          l?.plannerTarget ?? 'Strain target',
+          l.plannerTarget,
           Surface(
             child: Text(
-              l?.plannerWaiting ??
-                  'Estimates will appear when today’s strain, heart rate zones and baseline are available.',
+              message,
               style: F.body.copyWith(color: P.of(context).ink2),
             ),
           ),
-          action: snapshot.hasError ? l?.homeTryAgain ?? 'Try again' : null,
-          onAction: snapshot.hasError ? reload : null,
+          action: l.homeTryAgain,
+          onAction: reload,
         );
       }
       return StrainPlanner(

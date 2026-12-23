@@ -4,6 +4,7 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 /// samples. Living debt must survive until AFTER future minutes are added.
 Map<String, dynamic>? strainBasis({
   required List<double> observed,
+  ana.NetTrimp? scored,
   required double? restingHr,
   required double? maxHr,
   required double? quietHrr,
@@ -16,7 +17,7 @@ Map<String, dynamic>? strainBasis({
   ana.NetTrimp? price(List<double> hr) => ana.netTrimpAboveQuiet(
     hr, restingHr: restingHr, maxHr: maxHr, quietHrr: quietHrr, sex: sex,
   );
-  final start = price(observed);
+  final start = scored ?? price(observed);
   if (start == null) return null;
   final rates = <Map<String, num>>[];
   for (var i = 1; i <= 3; i++) {

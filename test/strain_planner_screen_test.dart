@@ -19,6 +19,21 @@ import 'package:openstrap_edge/ui2/activity/strain_planner.dart';
 import 'package:openstrap_edge/ui2/ui2.dart' show buildTheme;
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _PlannerApp extends AppState {
+  _PlannerApp() : super.forTesting();
+
+  @override
+  bool deriving = false;
+  @override
+  bool derivePending = false;
+
+  void analysis({bool pending = false, bool running = false}) {
+    deriving = running;
+    derivePending = pending;
+    notifyListeners();
+  }
+}
+
 class _Repo extends LocalRepository {
   Map<String, dynamic> reading = {};
   @override
@@ -29,7 +44,7 @@ class _Repo extends LocalRepository {
   Future<List<int>?> getDayZoneMinutes(String date) async => null;
 
   @override
-  Future<Map<String, dynamic>> getDayStrain(String date) async => reading;
+  Future<Map<String, dynamic>> getStrainPlanner(String date) async => reading;
   @override
   Future<Map<String, dynamic>> getInsights() async => {
     'load': {
@@ -174,7 +189,7 @@ void main() {
       await Prefs.reload();
       final key = GlobalKey();
       final repo = _Repo();
-      final app = AppState.forTesting()..repo = repo;
+      final app = _PlannerApp()..repo = repo;
       addTearDown(app.dispose);
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(390, 844);
@@ -249,6 +264,18 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Strain target met'), findsOneWidget);
       await capture(t, key, '${mode.name}-met');
+      for (final (reading, reason) in [
+        ({'strain': 5.0}, 'Re-analyze everything'),
+        ({'strain': 5.0, 'planner_no_zones': true}, 'Heart rate zones are missing'),
+        ({...data, 'strain_net': -1}, 'don’t match'),
+        ({'note': 'need_baseline:have=1,need=3'}, '2 more days'),
+      ]) {
+        repo.reading = reading;
+        app.bumpInsights();
+        await t.pumpAndSettle();
+        expect(slider, findsNothing);
+        expect(find.textContaining(reason), findsOneWidget);
+      }
       repo.reading = {};
       app.bumpInsights();
       await t.pumpAndSettle();
@@ -259,6 +286,33 @@ void main() {
       app.bumpInsights();
       await t.pumpAndSettle();
       expect(planner, findsOneWidget);
+      final zero = {
+        ...data,
+        'strain': 0.0,
+        'strain_net': 0.0,
+        'strain_basis': {
+          ...data['strain_basis'] as Map,
+          'exercise': 0.0,
+          'living': 0.0,
+        },
+      };
+      repo.reading = zero;
+      app.analysis(pending: true);
+      app.bumpInsights();
+      await t.pumpAndSettle();
+      expect(slider, findsNothing);
+      expect(find.textContaining('still being calculated'), findsOneWidget);
+      app.analysis(running: true);
+      await t.pumpAndSettle();
+      expect(planner, findsNothing);
+      repo.reading = data;
+      app.analysis();
+      await t.pumpAndSettle();
+      expect(t.widget<StrainPlanner>(planner).basis.current, data['strain']);
+      repo.reading = zero;
+      app.bumpInsights();
+      await t.pumpAndSettle();
+      expect(t.widget<StrainPlanner>(planner).basis.current, 0);
       VitalsOnlyMode.instance.set(true);
       addTearDown(() => VitalsOnlyMode.instance.set(false));
       await t.pumpAndSettle();

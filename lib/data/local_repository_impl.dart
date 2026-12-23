@@ -1898,6 +1898,23 @@ class LocalRepositoryImpl extends LocalRepository {
     return out;
   }
 
+  // Time estimates need today's own scored day. The interim wake row
+  // can already contain a zero before today's analysis is committed.
+  @override
+  Future<Map<String, dynamic>> getStrainPlanner(String date) async {
+    if (!_isTodayLabel(date)) return const {};
+    final b = await _bundle(date);
+    if (b == null) return const {};
+    return {
+      'strain': _scalar(b, 'strain'),
+      'strain_basis': b['strain_basis'],
+      'strain_net': _scalar(b, 'trimp_net'),
+      'strain_goal': coachToday(await _crossDay())?['strain_target'],
+      'note': _absentNote(b, 'strain'),
+      'planner_no_zones': b['zone_lower_bpm'] == null,
+    };
+  }
+
   @override
   Future<Map<String, dynamic>> getDayStrain(String date) async {
     final b = await _bundleForDate(date);
@@ -1942,11 +1959,6 @@ class LocalRepositoryImpl extends LocalRepository {
       // Headline 0–21 strain (the detail screen clamps to 0..21). Raw Banister
       // TRIMP is kept as the secondary "training load" figure.
       'strain': strain,
-      if (_isTodayLabel(date) && b['date'] == date) ...{
-        'strain_basis': b['strain_basis'],
-        'strain_net': _scalar(b, 'trimp_net'),
-        'strain_goal': coachToday(cd)?['strain_target'],
-      },
       'training_load': trimp,
       'load': cd?['load'], // {acwr, acute, chronic, band} when ≥ history exists
       // HR-zone minutes (Z1–Z5 by %HRmax) — the zone bars. `?? 0` on all five

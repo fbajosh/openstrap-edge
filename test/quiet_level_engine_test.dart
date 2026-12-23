@@ -337,6 +337,11 @@ void main() {
       final scalars = bundle['scalars'] as Map;
       final basis = StrainBasis.read(bundle['strain_basis'],
           scalars['trimp_net'] as num?, scalars['strain'] as num?);
+      final rowWake = await LocalDb.wakeDayFeatures(day, kAlgoVersion);
+      final wake = jsonDecode(rowWake!['payload_json'] as String) as Map;
+      expect(wake['strain_basis'], bundle['strain_basis'], reason: day);
+      expect(wake['trimp_net'], scalars['trimp_net'], reason: day);
+      expect(wake['strain'], scalars['strain'], reason: day);
       expect(basis, isNotNull, reason: day);
       expect(basis!.options(12, 120).map((r) => r.zone), [2, 3, 4]);
     }

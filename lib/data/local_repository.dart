@@ -112,6 +112,8 @@ abstract class LocalRepository {
   // ── day drill-down detail ────────────────────────────────────────────────────
   Future<Map<String, dynamic>> getDaySleepV2(String date) =>
       throw UnimplementedError('re-layer: getDaySleepV2');
+  Future<Map<String, dynamic>> getStrainPlanner(String date) =>
+      getDayStrain(date);
   Future<Map<String, dynamic>> getDayStrain(String date) =>
       throw UnimplementedError('re-layer: getDayStrain');
 
